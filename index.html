@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<script>/* 하위 경로에서 끝 "/" 없이 열리면 붙여서 상대경로가 폴더 기준으로 풀리게 */if(!/\/$|\.html?$/.test(location.pathname))location.replace(location.pathname+"/"+location.search+location.hash)</script>
+<link rel="icon" type="image/svg+xml" href="icon_bread.svg">
+
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>공공칠빵 — 식빵 클릭커</title>
+<meta name="claude:search" content="검은 화면 한가운데 떠 있는 식빵 모양 클릭커 3D 모델. 가운데 속살을 누르면 실제 스위치처럼 딸깍 소리와 함께 눌렸다가 튀어 올라오고, 드래그로 돌리거나 테두리를 두 번 눌러 뒷면을 본다. 식빵 모양 버튼을 누르면 파트가 위아래로 벌어지는 구조도(분해도)를 이름표와 함께 본다. 키캡 피젯 토이, 굿즈 3D 미리보기.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* VOICE: 공공칠빵 사이트처럼 말 없는 화면, 오브젝트가 곧 UI
+   IDEA: 어두운 진열대 위 핀 조명 아래 놓인 빵 하나
+   PICTURE: 따뜻하게 떠 있는 식빵 클릭커, 누르면 들어갔다 튀어나옴
+   COLOUR and TYPE: 순검정 #000, 회색 #666 한 줄, Pretendard 12px
+   LAYOUT: 가운데 빵, 맨 아래 가운데 안내 한 줄, 오른쪽 위 얇은 아이콘 둘(구조도 = 식빵 아웃라인, 소리) */
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:#000}
+body{color:#666;font-family:Pretendard,"Apple SD Gothic Neo",system-ui,sans-serif;overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#stage{position:fixed;inset:0;outline:none}
+#stage canvas{display:block;width:100%;height:100%}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.line{position:fixed;left:0;right:0;margin:0;text-align:center;font-size:12px;letter-spacing:.08em;color:#666;
+  pointer-events:none;transition:opacity .8s}
+#hint{bottom:max(env(safe-area-inset-bottom),28px)}
+#count{bottom:calc(max(env(safe-area-inset-bottom),28px) + 22px);font-variant-numeric:tabular-nums;opacity:0}
+#load{top:50%;transform:translateY(-50%)}
+.ico{position:fixed;top:max(env(safe-area-inset-top),14px);right:max(env(safe-area-inset-right),14px);width:44px;height:44px;
+  display:grid;place-items:center;background:none;border:0;padding:0;cursor:pointer;color:#fff;opacity:.85;border-radius:50%}
+#exp{right:calc(max(env(safe-area-inset-right),14px) + 44px)}
+.ico:hover{opacity:1}
+.ico:focus-visible{outline:1px solid #666;outline-offset:2px}
+.ico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}
+#exp .crumb{opacity:0;transition:opacity .3s}
+#exp[aria-pressed=true] .crumb{opacity:1}
+.tag{position:fixed;left:0;top:0;margin:0;font-size:12px;letter-spacing:.08em;color:#666;white-space:nowrap;pointer-events:none;
+  opacity:0;display:none;will-change:transform}
+#snd .off{display:none}#snd[aria-pressed=true] .on{display:none}#snd[aria-pressed=true] .off{display:inline}
+@media (prefers-reduced-motion:reduce){.line{transition:none}}
+</style>
+</head>
+<body>
+<h1 class="sr">공공칠빵 식빵 클릭커 · 48 × 50 × 18 mm · Kailh Choc V1 클릭 스위치</h1>
+<div id="stage" role="application" tabindex="0" aria-label="식빵 클릭커 3D 모델. 가운데 속살을 누르면 딸깍 클릭됩니다. 드래그로 돌리고, 테두리를 두 번 누르면 뒤집힙니다. 스페이스 키로도 누를 수 있습니다. 오른쪽 위 식빵 모양 버튼을 누르면 파트가 벌어지는 구조도를 봅니다."></div>
+<p class="line" id="load">불러오는 중</p>
+<p class="line" id="count" aria-live="polite">0</p>
+<p class="line" id="hint">빵을 눌러 보세요</p>
+<div id="tags"></div>
+<button id="exp" class="ico" aria-pressed="false" aria-label="구조 보기 (분해)">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path class="crust" d="M7.4 20.6 H16.6 C18.1 20.6 19 19.6 19 18.1 V13.2 C19 12 18.2 11.6 19.1 10.6 C20.9 8.8 21 5.7 19.6 4.2 C18.3 2.8 16.2 2.4 14.6 3.1 C13.6 3.6 12.8 4.6 12 5.6 C11.2 4.7 10.4 3.9 9.3 3.6 C7.8 3.2 5.9 3.6 4.6 4.8 C3 6.3 3.1 9 4.9 10.6 C5.8 11.6 5 12 5 13.2 V18.1 C5 19.6 5.9 20.6 7.4 20.6 Z"/><path class="crumb" d="M7.4 20.6 H16.6 C18.1 20.6 19 19.6 19 18.1 V13.2 C19 12 18.2 11.6 19.1 10.6 C20.9 8.8 21 5.7 19.6 4.2 C18.3 2.8 16.2 2.4 14.6 3.1 C13.6 3.6 12.8 4.6 12 5.6 C11.2 4.7 10.4 3.9 9.3 3.6 C7.8 3.2 5.9 3.6 4.6 4.8 C3 6.3 3.1 9 4.9 10.6 C5.8 11.6 5 12 5 13.2 V18.1 C5 19.6 5.9 20.6 7.4 20.6 Z" transform="translate(12 12.1) scale(0.62) translate(-12 -12.1)" vector-effect="non-scaling-stroke"/></svg>
+</button>
+<button id="snd" class="ico" aria-pressed="false" aria-label="소리 끄기">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path class="on" d="M15.5 9.2a4 4 0 0 1 0 5.6M18 7a7 7 0 0 1 0 10"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+</button>
+
+<script type="importmap">
+{
+ "imports": {
+  "three": "./vendor/three/build/three.module.js",
+  "three/addons/": "./vendor/three/examples/jsm/",
+  "three/addons/loaders/GLTFLoader.js": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js"
+ }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+// 아티팩트에서는 자산(/_blob/…)으로, 로컬에서는 옆 파일로 읽는다. 앞에서부터 시도.
+const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const GLB_URLS = ['bread_clicker.glb'];
+const $ = id => document.getElementById(id);
+const stage = $('stage');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- 렌더러 · 장면 (단위 m, 모델은 실제 크기 48 × 50 × 18 mm) ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setClearColor(0x000000, 1);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.32;
+
+const camera = new THREE.PerspectiveCamera(30, 1, 0.005, 5);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.enablePan = false;
+controls.minDistance = 0.07;
+controls.maxDistance = 0.6;
+controls.rotateSpeed = 0.8;          // 위아래 끝까지 돌릴 수 있음 (밑에서 뒷면 보기)
+controls.target.set(0, 0.009, 0);
+
+// 조명: 따뜻한 핀 조명(그림자) + 뒤쪽 림 두 개로 검정 배경에서 윤곽이 뜨게 + 아주 약한 반구광
+const key = new THREE.SpotLight(0xffe7cc, 0.3, 0.8, THREE.MathUtils.degToRad(24), 0.65, 2);
+key.position.set(0.09, 0.3, 0.12);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.camera.near = 0.1; key.shadow.camera.far = 0.6;
+key.shadow.bias = -0.00012; key.shadow.normalBias = 0.00008;
+scene.add(key, key.target);
+const rimL = new THREE.DirectionalLight(0xffd9b0, 1.3); rimL.position.set(-0.2, 0.12, -0.18);
+const rimR = new THREE.DirectionalLight(0xfff0e0, 0.7); rimR.position.set(0.22, 0.06, -0.12);
+scene.add(rimL, rimR, new THREE.HemisphereLight(0xfff4e8, 0x000000, 0.25));
+
+// 바닥: 면은 안 보이고, 빵 밑에만 아주 옅은 빛 웅덩이 + 그 위 그림자
+function radialTex(stops) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  for (const [o, col] of stops) gr.addColorStop(o, col);
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const pool = new THREE.Mesh(new THREE.PlaneGeometry(0.095, 0.095), new THREE.MeshBasicMaterial({
+  map: radialTex([[0, 'rgba(46,34,25,1)'], [0.3, 'rgba(24,18,13,1)'], [0.62, 'rgba(6,5,4,1)'], [0.85, 'rgba(0,0,0,1)'], [1, 'rgba(0,0,0,1)']]),
+  depthWrite: false, toneMapped: false }));
+pool.rotation.x = -Math.PI / 2;
+const shadowFloor = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.2), new THREE.ShadowMaterial({ opacity: 0.55 }));
+shadowFloor.rotation.x = -Math.PI / 2; shadowFloor.position.y = 0.00005; shadowFloor.receiveShadow = true;
+const contact = new THREE.Mesh(new THREE.PlaneGeometry(0.062, 0.064), new THREE.MeshBasicMaterial({
+  map: radialTex([[0, 'rgba(0,0,0,0.9)'], [0.6, 'rgba(0,0,0,0.5)'], [1, 'rgba(0,0,0,0)']]), transparent: true, depthWrite: false }));
+contact.rotation.x = -Math.PI / 2; contact.position.y = 0.0001;
+scene.add(pool, shadowFloor, contact);
+
+// ---------- 모델 ----------
+const flip = new THREE.Group();        // 앞/뒤 뒤집기 축 (모델 두께 중앙)
+scene.add(flip);
+let model, keycap, keyBaseY = 0, half = 0.009, samplePts = [];
+const P = { stroke: 2.7, act: 1.2 };   // mm, GLB extras 로 덮어씀
+
+async function loadGLB() {
+  let res = null;
+  for (const u of GLB_URLS) {
+    try { const r = await fetch(u); if (r.ok) { res = r; break; } } catch (e) {}
+  }
+  if (!res) throw new Error('모델 파일을 찾지 못했어요');
+  const total = +res.headers.get('Content-Length') || 0;
+  const reader = res.body.getReader(); const chunks = []; let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read(); if (done) break;
+    chunks.push(value); got += value.length;
+    $('load').textContent = '불러오는 중 ' + (got / 1e6).toFixed(1) + (total ? ' / ' + (total / 1e6).toFixed(1) : '') + ' MB';
+  }
+  const buf = new Uint8Array(got); let o = 0; for (const c of chunks) { buf.set(c, o); o += c.length; }
+  return new Promise((ok, no) => new GLTFLoader().parse(buf.buffer, '', ok, no));
+}
+
+loadGLB().then(gltf => {
+  model = gltf.scene;
+  const box = new THREE.Box3().setFromObject(model);
+  half = (box.max.y - box.min.y) / 2;
+  model.position.y = -box.min.y - half;
+  flip.position.y = half;
+  model.traverse(o => {
+    if (!o.isMesh) return;
+    o.castShadow = o.receiveShadow = true;
+    const m = o.material;
+    if (m.map) m.map.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    if (m.normalMap && o.userData.normal_space === 'object_blender_zup') {
+      // 오브젝트 공간 노멀맵 (블렌더 Z-up 로컬 → glTF Y-up 로컬: x, z, -y)
+      m.normalMapType = THREE.ObjectSpaceNormalMap;
+      m.onBeforeCompile = sh => {
+        sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>',
+          THREE.ShaderChunk.normal_fragment_maps.replace('normal = normalize( normalMatrix * normal );',
+            'normal = normalize( normalMatrix * vec3( normal.x, normal.z, -normal.y ) );'));
+      };
+      m.needsUpdate = true;
+    }
+    {                                                 // 화면 맞춤용 점 표본 (파트마다)
+      const pos = o.geometry.attributes.position, step = Math.max(1, Math.floor(pos.count / 600));
+      for (let i = 0; i < pos.count; i += step) samplePts.push([o, new THREE.Vector3().fromBufferAttribute(pos, i)]);
+    }
+  });
+  keycap = model.getObjectByName('crumb_keycap');
+  if (keycap) {
+    keyBaseY = keycap.position.y;
+    const x = keycap.userData || {};
+    if (x.stroke_mm) P.stroke = x.stroke_mm;
+    if (x.actuation_mm) P.act = x.actuation_mm;
+  }
+  initParts();
+  flip.add(model);
+  $('load').style.display = 'none';
+  const v = location.hash.slice(1);
+  setView(VIEWS[v] ? v : 'q34', true);
+}).catch(e => { $('load').textContent = e.message; console.error(e); });
+
+// ---------- 보기 · 화면 맞춤 ----------
+// 세로 화면(모바일)은 빵 가로가 화면 폭의 70%, 가로 화면(데스크톱)은 빵이 화면 짧은 변(높이)의 FIT_H 만큼.
+const VIEWS = { q34: { pol: 48, az: 22, back: false }, front: { pol: 10, az: 0, back: false }, back: { pol: 10, az: 0, back: true } };
+let camTween = null, flipTween = null, isBack = false;
+const FIT_H = 0.66;
+function fitDistance(dir, tgt = controls.target, E = EXP.e) {
+  if (!samplePts.length) return 0.25;
+  const cam = camera.clone(), w = new THREE.Vector3();
+  applyExplode(E); flip.updateMatrixWorld(true);
+  let d = 0.25;
+  for (let it = 0; it < 4; it++) {
+    cam.position.copy(tgt).addScaledVector(dir, d); cam.lookAt(tgt); cam.updateMatrixWorld();
+    let ex = 0, ey = 0;
+    for (const [o, p] of samplePts) {
+      w.copy(p).applyMatrix4(o.matrixWorld).project(cam);
+      ex = Math.max(ex, Math.abs(w.x)); ey = Math.max(ey, Math.abs(w.y));
+    }
+    d *= Math.max(ex / 0.70, ey / FIT_H);
+  }
+  applyExplode(EXP.e); flip.updateMatrixWorld(true);
+  return d;
+}
+function setView(name, instant) {
+  const V = VIEWS[name];
+  const s1 = new THREE.Spherical(1, THREE.MathUtils.degToRad(V.pol), THREE.MathUtils.degToRad(V.az));
+  const dir = new THREE.Vector3().setFromSpherical(s1);
+  s1.radius = fitDistance(dir);
+  startCamTween(s1, instant);
+  if (V.back !== isBack) doFlip(instant);
+}
+function startCamTween(s1, instant, tgt1) {
+  const off = camera.position.clone().sub(controls.target);
+  const s0 = new THREE.Spherical().setFromVector3(off.lengthSq() ? off : new THREE.Vector3(0, 1, 1));
+  let dAz = s1.theta - s0.theta; dAz = Math.atan2(Math.sin(dAz), Math.cos(dAz));
+  camTween = { t0: performance.now(), dur: instant || reduce ? 0 : 750, s0, dAz, s1,
+               tgt0: controls.target.clone(), tgt1: (tgt1 || controls.target).clone() };
+}
+function doFlip(instant) {
+  if (flipTween) return;
+  isBack = !isBack;
+  flipTween = { t0: performance.now(), dur: instant || reduce ? 0 : 800, from: flip.rotation.z, to: isBack ? Math.PI : 0 };
+  if (!instant) nextHint('flip');
+}
+addEventListener('hashchange', () => { const v = location.hash.slice(1); if (VIEWS[v] && model) setView(v); });
+const ease = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+function stepTweens(now) {
+  if (camTween) {
+    const T = camTween, u = T.dur ? Math.min(Math.max((now - T.t0) / T.dur, 0), 1) : 1, e = ease(u);
+    const s = new THREE.Spherical(T.s0.radius + (T.s1.radius - T.s0.radius) * e,
+      T.s0.phi + (T.s1.phi - T.s0.phi) * e, T.s0.theta + T.dAz * e);
+    controls.target.lerpVectors(T.tgt0, T.tgt1, e);
+    camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(s));
+    if (u >= 1) camTween = null;
+  }
+  if (flipTween) {
+    const T = flipTween, u = T.dur ? Math.min(Math.max((now - T.t0) / T.dur, 0), 1) : 1, e = ease(u);
+    flip.rotation.z = T.from + (T.to - T.from) * e;
+    flip.position.y = half + 0.025 * Math.sin(Math.PI * e);   // 뒤집을 때 살짝 들어올림
+    contact.material.opacity = 1 - Math.sin(Math.PI * e) * 0.85;
+    if (u >= 1) flipTween = null;
+  }
+}
+
+// ---------- 구조도 (분해) ----------
+// 노드 이름으로 파트를 찾아 조립 축(모델 위쪽)을 따라 벌린다. 아래부터 껍질 컵 → 내부 프레임 → 스위치 → 스태빌라이저 → 속살 키캡.
+// 간격(mm)은 A_parts/renders/exploded.png 를 참고: 각 파트가 아래 파트 위로 2 mm 남짓 떠 있게.
+const RULES = [[/^crumb_keycap/, 'keycap', '속살 키캡'], [/^stab/, 'stab', '스태빌라이저'], [/^switch_plate/, 'frame', '스위치 플레이트'],
+               [/^switch/, 'switch', 'Choc 스위치'], [/frame/, 'frame', '내부 프레임'], [/^back_plate/, 'cup', '뒷판'], [/^housing/, 'cup', '껍질 컵']];
+const OFF = { cup: 0, frame: 17, switch: 26, stab: 34, keycap: 40 };   // mm
+const EXP = { e: 0, from: 0, target: 0, t0: 0, dur: 700, pend: false, hint: null, phi0: null };
+const EXP_PHI = THREE.MathUtils.degToRad(66);   // 분해 때 카메라를 조금 옆으로 낮춰 층이 겹쳐 보이지 않게
+let partsV = [], tagsV = [];
+function initParts() {
+  partsV = []; tagsV = []; $('tags').textContent = '';
+  for (const o of model.children) {
+    const r = RULES.find(([re]) => re.test(o.name));
+    if (!r) continue;
+    partsV.push({ obj: o, key: r[1], label: r[2], baseY: o === keycap ? keyBaseY : o.position.y });
+  }
+  for (const label of [...new Set(partsV.map(p => p.label))]) {
+    const el = document.createElement('p'); el.className = 'tag'; el.textContent = label;
+    $('tags').appendChild(el);
+    tagsV.push({ el, objs: partsV.filter(p => p.label === label).map(p => p.obj) });
+  }
+  $('exp').hidden = partsV.length < 2;
+}
+function applyExplode(E) {
+  for (const p of partsV) {
+    const y = p.baseY + OFF[p.key] / 1000 * E;
+    p.obj.position.y = p.obj === keycap ? y - S.pos / 1000 : y;
+  }
+}
+const easeOut = u => 1 - Math.pow(1 - u, 3);
+function toggleExplode() {
+  if (!model || flipTween || !partsV.length) return;
+  const to = EXP.target ? 0 : 1;
+  $('exp').setAttribute('aria-pressed', to === 1);
+  $('exp').setAttribute('aria-label', to ? '구조 보기 끄기 (조립)' : '구조 보기 (분해)');
+  if (to && isBack) { EXP.target = 1; EXP.pend = true; doFlip(false); return; }   // 앞면으로 돌려놓고 벌림
+  startExplode(to);
+}
+function startExplode(to) {
+  release();
+  EXP.from = EXP.e; EXP.target = to; EXP.t0 = performance.now(); EXP.dur = reduce ? 0 : (to ? 750 : 650);
+  // 카메라: 지금 방향 그대로, 목표 상태 전체가 화면에 들어오게 거리·중심을 옮김
+  applyExplode(to); flip.updateMatrixWorld(true);
+  const box = new THREE.Box3(); for (const p of partsV) box.expandByObject(p.obj);
+  applyExplode(EXP.e); flip.updateMatrixWorld(true);
+  const tgt = new THREE.Vector3(0, to ? (box.min.y + box.max.y) / 2 : half, 0);
+  const sph = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+  if (to) { EXP.phi0 = sph.phi; sph.phi = EXP_PHI; } else if (EXP.phi0 != null) { sph.phi = EXP.phi0; EXP.phi0 = null; }
+  sph.radius = 1;
+  const dir = new THREE.Vector3().setFromSpherical(sph);
+  startCamTween(new THREE.Spherical().setFromVector3(dir.multiplyScalar(fitDistance(dir, tgt, to))), false, tgt);
+  const h = $('hint');
+  if (to) { EXP.hint = { text: h.textContent, op: h.style.opacity }; h.textContent = '다시 누르면 조립돼요'; h.style.opacity = 1; }
+  else if (EXP.hint) { h.textContent = EXP.hint.text; h.style.opacity = EXP.hint.op; EXP.hint = null; }
+}
+function stepExplode(now) {
+  if (EXP.pend && !flipTween) { EXP.pend = false; startExplode(1); }
+  if (EXP.e !== EXP.target && !EXP.pend) {
+    const u = EXP.dur ? Math.min(Math.max((now - EXP.t0) / EXP.dur, 0), 1) : 1;
+    EXP.e = u >= 1 ? EXP.target : EXP.from + (EXP.target - EXP.from) * easeOut(u);
+    applyExplode(EXP.e);
+  }
+}
+const corner = new THREE.Vector3(), tbox = new THREE.Box3();
+function placeTags() {
+  const show = EXP.e > 0.02, op = Math.min(1, Math.max(0, (EXP.e - 0.55) / 0.4));
+  const W = stage.clientWidth, H = stage.clientHeight;
+  // 이름표는 모든 파트의 오른쪽 끝 바깥에 세로 한 열로 (A 분해도처럼), 높이는 각 파트 중심
+  let colX = -1e9, colMin = 1e9, maxW = 0;
+  for (const t of tagsV) {
+    t.el.style.display = show ? 'block' : 'none';
+    if (!show) continue;
+    tbox.makeEmpty(); for (const o of t.objs) tbox.expandByObject(o);
+    let minX = 1e9, maxX = -1e9, sy = 0;
+    for (let i = 0; i < 8; i++) {
+      corner.set(i & 1 ? tbox.max.x : tbox.min.x, i & 2 ? tbox.max.y : tbox.min.y, i & 4 ? tbox.max.z : tbox.min.z).project(camera);
+      const x = (corner.x + 1) / 2 * W; minX = Math.min(minX, x); maxX = Math.max(maxX, x); sy += (1 - corner.y) / 2 * H / 8;
+    }
+    t.sy = sy; colX = Math.max(colX, maxX); colMin = Math.min(colMin, minX); maxW = Math.max(maxW, t.el.offsetWidth);
+  }
+  if (!show) return;
+  let x = colX + 16;
+  if (x + maxW > W - 8) x = Math.max(8, colMin - 16 - maxW);          // 오른쪽이 모자라면 왼쪽 열
+  const ys = tagsV.map(t => t.sy).sort((a, b) => a - b);
+  for (const t of tagsV) {
+    // 이웃 이름표와 18px 이상 떨어지게
+    let y = t.sy; const i = ys.indexOf(t.sy);
+    if (i > 0 && y - ys[i - 1] < 18) y = ys[i - 1] + 18, ys[i] = y;
+    t.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y - 8)}px)`;
+    t.el.style.opacity = op;
+  }
+}
+$('exp').addEventListener('click', toggleExplode);
+
+// ---------- 안내 한 줄 ----------
+// 빵을 눌러 보세요 → (첫 클릭) 돌리거나 테두리를 두 번 눌러 뒷면도 보세요 → (뒷면을 보면) 사라짐
+let hintStage = 0;
+function nextHint(ev) {
+  const h = $('hint');
+  if (ev === 'press' && hintStage === 0) {
+    hintStage = 1; h.style.opacity = 0;
+    setTimeout(() => { h.textContent = '돌리거나 테두리를 두 번 눌러 뒷면도 보세요'; h.style.opacity = 1; }, reduce ? 0 : 400);
+  } else if (ev === 'flip' && hintStage === 1) {
+    hintStage = 2; setTimeout(() => { h.style.opacity = 0; }, 1500);
+  }
+}
+
+// ---------- 소리 (WebAudio 합성, 외부 음원 없음) ----------
+let ac = null, sndDown, sndUp, muted = false;
+function synth(layers, len = 0.11) {
+  const sr = ac.sampleRate, N = Math.floor(sr * len), out = new Float32Array(N), tmp = new Float32Array(N);
+  for (const L of layers) {
+    tmp.fill(0);
+    const n0 = Math.floor(L.at * sr), ex = Math.floor(0.0012 * sr);
+    if (L.f) {               // 2극 공진기 (플라스틱 몸체·클릭바 울림)
+      const w = 2 * Math.PI * L.f / sr, r = Math.exp(-1 / (L.decay * sr)), a1 = 2 * r * Math.cos(w), a2 = -r * r;
+      let y1 = 0, y2 = 0;
+      for (let n = n0; n < N; n++) {
+        const k = n - n0, x = k < ex ? (Math.random() * 2 - 1) * Math.exp(-k / (0.00035 * sr)) : 0;
+        const y = x + a1 * y1 + a2 * y2; tmp[n] = y; y2 = y1; y1 = y;
+      }
+    } else {                  // 아주 짧은 잡음 순간음
+      for (let n = n0; n < N; n++) { const k = n - n0; tmp[n] = (Math.random() * 2 - 1) * Math.exp(-k / (L.decay * sr)); }
+    }
+    let pk = 1e-9; for (let n = 0; n < N; n++) pk = Math.max(pk, Math.abs(tmp[n]));
+    for (let n = 0; n < N; n++) out[n] += tmp[n] / pk * L.amp;
+  }
+  let pk = 1e-9; for (let n = 0; n < N; n++) pk = Math.max(pk, Math.abs(out[n]));
+  const b = ac.createBuffer(1, N, sr); const d = b.getChannelData(0);
+  for (let n = 0; n < N; n++) d[n] = out[n] / pk * 0.85;
+  return b;
+}
+function initAudio() {
+  if (ac) { if (ac.state !== 'running') ac.resume().catch(() => {}); return; }
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    sndDown = synth([   // 클릭바 '딸깍' + 바닥 닿는 '톡'
+      { at: 0, decay: 0.00045, amp: 0.55 }, { at: 0, f: 3300, decay: 0.0032, amp: 0.85 }, { at: 0.0004, f: 5600, decay: 0.0018, amp: 0.4 },
+      { at: 0.024, f: 260, decay: 0.010, amp: 0.38 }, { at: 0.024, f: 1050, decay: 0.004, amp: 0.22 }]);
+    sndUp = synth([     // 복귀 '딸깍' (조금 높고 가볍게) + 림에 닿는 '탁'
+      { at: 0, decay: 0.0004, amp: 0.45 }, { at: 0, f: 3900, decay: 0.0026, amp: 0.72 }, { at: 0.0003, f: 6300, decay: 0.0015, amp: 0.32 },
+      { at: 0.016, f: 1500, decay: 0.0035, amp: 0.28 }, { at: 0.016, f: 330, decay: 0.007, amp: 0.2 }]);
+    ac.resume().catch(() => {});
+  } catch (e) { ac = null; }
+}
+function play(buf, gain) {
+  if (!ac || muted || !buf) return;
+  const s = ac.createBufferSource(); s.buffer = buf; s.playbackRate.value = 0.96 + Math.random() * 0.08;
+  const g = ac.createGain(); g.gain.value = gain; s.connect(g).connect(ac.destination); s.start();
+}
+function buzz(ms) {   // 안드로이드만. iOS 는 vibrate 가 없어 조용히 건너뜀
+  const act = navigator.userActivation;
+  if (typeof navigator.vibrate !== 'function' || (act && !act.hasBeenActive)) return;
+  try { navigator.vibrate(ms); } catch (e) {}
+}
+$('snd').addEventListener('click', e => {
+  muted = !muted;
+  e.currentTarget.setAttribute('aria-pressed', muted);
+  e.currentTarget.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기');
+});
+
+// ---------- 누르는 동작 ----------
+// pre: 작동점 직전까지 저항(감속) → snap: 딸깍 후 바닥까지 → bottom: 누르는 동안 유지 → ret: 스프링 복귀
+const S = { phase: 'idle', pos: 0, vel: 0, t: 0, from: 0, held: false };
+let count = 0;
+try { count = +localStorage.getItem('bread-clicker-count') || 0; } catch (e) {}
+function showCount() { const c = $('count'); c.textContent = count; c.style.opacity = count ? 1 : 0; }
+showCount();
+function press() {
+  if (!keycap || flipTween || EXP.target || EXP.e > 0.001) return false;   // 구조도 보기 중엔 누르기 끔
+  initAudio();
+  S.held = true;
+  if (S.phase === 'idle' || S.phase === 'ret') {
+    S.from = S.pos; S.t = 0; S.vel = 0;
+    S.phase = S.pos >= P.act * 0.9 ? 'snap' : 'pre';
+    if (S.phase === 'snap') clickDown();
+  }
+  return true;
+}
+function release() { S.held = false; }
+function clickDown() {
+  play(sndDown, 0.9); buzz(14);
+  count++; showCount(); nextHint('press');
+  try { localStorage.setItem('bread-clicker-count', count); } catch (e) {}
+}
+function clickUp() { play(sndUp, 0.7); buzz(8); }
+function stepPress(dt) {           // dt: ms
+  const RESET = P.act - 0.15;
+  if (S.phase === 'pre') {
+    S.t += dt; const u = Math.min(S.t / 90, 1);
+    S.pos = S.from + (P.act * 0.93 - S.from) * (1 - (1 - u) * (1 - u));
+    if (u >= 1) { S.phase = 'snap'; S.t = 0; S.from = S.pos; clickDown(); }
+  } else if (S.phase === 'snap') {
+    S.t += dt; const u = Math.min(S.t / 24, 1);
+    S.pos = S.from + (P.stroke - S.from) * u * u;
+    if (u >= 1) { S.phase = 'bottom'; S.t = 0; }
+  } else if (S.phase === 'bottom') {
+    S.t += dt;
+    S.pos = P.stroke - 0.07 * Math.exp(-S.t / 9) * Math.abs(Math.sin(S.t / 4));
+    if (S.t > 40) { S.pos = P.stroke; if (!S.held) { S.phase = 'ret'; S.vel = 0; } }
+  } else if (S.phase === 'ret') {
+    const w = 2 * Math.PI * 11, z = 0.42;
+    for (let i = 0; i < Math.ceil(dt); i++) {
+      const h = Math.min(1, dt - i) / 1000, prev = S.pos;
+      S.vel += (-w * w * S.pos - 2 * z * w * S.vel) * h; S.pos += S.vel * h;
+      if (prev >= RESET && S.pos < RESET) clickUp();
+      if (S.pos <= 0) {                           // 림 스톱에 '탁' 걸림
+        S.pos = 0; S.vel = Math.abs(S.vel) * 0.18;
+        if (S.vel < 8) { S.vel = 0; S.phase = 'idle'; break; }
+      }
+    }
+  }
+  if (keycap) keycap.position.y = keyBaseY + (OFF.keycap / 1000) * EXP.e - S.pos / 1000;
+}
+
+// ---------- 포인터 ----------
+// 속살: 누르기(회전 잠금). 테두리: 드래그는 회전, 짧게 두 번 탭하면 뒤집기.
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function hitPart(e) {
+  if (!model) return null;
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const h = ray.intersectObject(flip, true)[0];
+  if (!h) return null;
+  return keycap && (h.object === keycap || keycap.getObjectById(h.object.id)) ? 'crumb' : 'crust';
+}
+let pressId = null, touches = 0, down = null, lastTap = 0;
+const el = renderer.domElement;
+el.addEventListener('pointerdown', e => {
+  touches++;
+  if (touches !== 1 || e.button !== 0) { down = null; return; }
+  const part = hitPart(e);
+  down = { x: e.clientX, y: e.clientY, t: performance.now(), part };
+  if (pressId === null && part === 'crumb' && press()) {
+    pressId = e.pointerId; controls.enabled = false;
+    try { el.setPointerCapture(e.pointerId); } catch (err) {}
+  }
+}, { capture: true });
+function up(e) {
+  touches = Math.max(0, touches - 1);
+  if (e.pointerId === pressId) { pressId = null; release(); controls.enabled = true; }
+  if (down && down.part === 'crust' && e.type === 'pointerup') {
+    const still = Math.hypot(e.clientX - down.x, e.clientY - down.y) < 8 && performance.now() - down.t < 300;
+    if (still) {
+      const now = performance.now();
+      if (now - lastTap < 320) { lastTap = 0; if (!EXP.target && !EXP.e) doFlip(false); } else lastTap = now;
+    }
+  }
+  down = null;
+}
+window.addEventListener('pointerup', up);
+window.addEventListener('pointercancel', up);
+el.addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse' && pressId === null && e.buttons === 0) el.style.cursor = hitPart(e) === 'crumb' ? 'pointer' : 'grab';
+});
+el.addEventListener('dblclick', e => e.preventDefault());
+el.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); press(); } });
+addEventListener('keyup', e => { if (e.code === 'Space') release(); });
+// 밑에서 올려다보며 뒷면을 봐도 안내 단계 완료
+controls.addEventListener('change', () => { if (hintStage === 1 && controls.getPolarAngle() > 1.9) nextHint('flip'); });
+
+// ---------- 루프 ----------
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (model) {                     // 화면 크기가 바뀌면(뷰어 프레임이 로드 뒤에 커지는 경우 포함) 방향은 두고 거리만 다시 맞춤
+    const dir = camTween ? new THREE.Vector3().setFromSpherical(camTween.s1).normalize()
+                         : camera.position.clone().sub(controls.target).normalize();
+    const tgt = camTween ? camTween.tgt1 : controls.target.clone();
+    startCamTween(new THREE.Spherical().setFromVector3(dir.multiplyScalar(fitDistance(dir, tgt, EXP.target))), true, tgt);
+  }
+}
+new ResizeObserver(resize).observe(stage);
+resize();
+let last = performance.now();
+function frame(now) {
+  const dt = Math.max(0, Math.min(now - last, 50)); last = Math.max(last, now);
+  stepTweens(now);
+  stepExplode(now);
+  stepPress(dt);
+  controls.update();
+  placeTags();
+  renderer.render(scene, camera);
+}
+renderer.setAnimationLoop(frame);
+window.__clicker = { S, P, EXP, press, release, setView, doFlip, toggleExplode, frame, scene, renderer, camera, controls, get count() { return count; } };   // 확인용
+</script>
+</body>
+</html>
